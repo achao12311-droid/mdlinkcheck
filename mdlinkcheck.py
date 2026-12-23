@@ -30,7 +30,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 MD_EXTS = {".md", ".markdown", ".mdown", ".mkd", ".mdx"}
 DEFAULT_EXCLUDE_DIRS = {
@@ -532,12 +532,76 @@ def report(results: list[Result], args, nfiles: int):
     print(line, file=sys.stderr if args.format != "text" else sys.stdout)
 
 
+def launched_in_own_window() -> bool:
+    """True when started by double-clicking (or dropping a folder on) the exe in Explorer.
+
+    Explorer gives the program a fresh console that closes as soon as it exits. The console
+    is then shared only with our own process(es): one for a plain script, two for a
+    PyInstaller one-file exe (bootloader + Python). Started from a terminal, the shell
+    shares it too.
+    """
+    if os.name != "nt" or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return False
+    try:
+        import ctypes
+        pids = (ctypes.c_uint32 * 16)()
+        count = ctypes.windll.kernel32.GetConsoleProcessList(pids, 16)
+    except (OSError, AttributeError):
+        return False
+    return 0 < count <= (2 if getattr(sys, "frozen", False) else 1)
+
+
+def ask(prompt: str):
+    try:
+        return input(prompt)
+    except EOFError:
+        return None
+
+
+def interactive(paths: list[str]) -> int:
+    """Prompt for a folder, show results, and keep the window open."""
+    print(f"mdlinkcheck {__version__} - find dead links in Markdown files\n")
+    code = 0
+    while True:
+        if paths:                                # folder was dropped onto the exe
+            argv, paths = list(paths), []
+        else:
+            path = ask("Drag a folder into this window (or type its path), then press Enter:\n> ")
+            if path is None:
+                return code
+            path = path.strip().strip('"').strip("'").strip()
+            if not path:
+                continue
+            if not os.path.exists(path):
+                print(f"Not found: {path}\n")
+                continue
+            answer = ask("Also check web links? Needs internet, slower. [Y/n] ")
+            if answer is None:
+                return code
+            argv = [path] + (["--offline"] if answer.strip().lower().startswith("n") else [])
+        print()
+        try:
+            code = cli(argv)
+        except SystemExit as e:                  # argparse errors
+            code = e.code if isinstance(e.code, int) else 2
+        print()
+        if ask("Press Enter to check another folder, or close this window. ") is None:
+            return code
+        print()
+
+
 def main(argv=None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+    if argv is None and launched_in_own_window():
+        return interactive([a for a in sys.argv[1:] if not a.startswith("-")])
+    return cli(argv)
+
+
+def cli(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="mdlinkcheck",
                                  description="Scan a repository's Markdown files for dead links.")
     ap.add_argument("paths", nargs="*", default=["."], help="files or directories (default: .)")

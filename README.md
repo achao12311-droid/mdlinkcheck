@@ -4,7 +4,11 @@ Scans a repository's Markdown files for dead links. A single Python file (3.8+),
 
 ## Download
 
-**Windows:** grab `mdlinkcheck.exe` from the [latest release](https://github.com/achao12311-droid/mdlinkcheck/releases/latest) — no Python needed. Run it from a terminal:
+**Windows:** grab `mdlinkcheck.exe` from the [latest release](https://github.com/achao12311-droid/mdlinkcheck/releases/latest) — no Python needed.
+
+- **Double-click it:** a window asks for a folder. Drag your project folder into the window (or type its path), press Enter, and choose whether to check web links too. The window stays open with the results.
+- **Drop a folder onto the exe:** checks that folder straight away.
+- **From a terminal:** works like the Python version, with every option below:
 
 ```powershell
 .\mdlinkcheck.exe C:\path\to\repo

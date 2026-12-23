@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -35,6 +36,46 @@ class FixtureTest(unittest.TestCase):
         code, data = run_json("--ignore", ".", "--exclude", "README.md")
         self.assertEqual(code, 0)
         self.assertEqual(data["summary"]["broken"], 0)
+
+
+class InteractiveTest(unittest.TestCase):
+    """Double-click mode: prompts are answered by a scripted input()."""
+
+    def run_interactive(self, answers, dropped=()):
+        it = iter(answers)
+
+        def fake_input(prompt=""):
+            try:
+                return next(it)
+            except StopIteration:
+                raise EOFError
+
+        out = io.StringIO()
+        with unittest.mock.patch("builtins.input", fake_input), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = mdlinkcheck.interactive(list(dropped))
+        return code, out.getvalue()
+
+    def test_prompts_for_folder_and_reports(self):
+        # quoted path as produced by drag-and-drop, then "n" = offline, then window closed
+        code, out = self.run_interactive([f'"{FIXTURE}"', "n"])
+        self.assertEqual(code, 1)
+        self.assertIn("broken", out)
+        self.assertIn("skipped", out)
+
+    def test_bad_path_reprompts(self):
+        code, out = self.run_interactive([r"C:\definitely\not\here", "", f"{FIXTURE}", "n", ""])
+        self.assertIn("Not found", out)
+        self.assertIn("broken", out)
+
+    def test_folder_dropped_on_exe(self):
+        with unittest.mock.patch.object(mdlinkcheck, "check_url", return_value=("ok", "")):
+            code, out = self.run_interactive([], dropped=[FIXTURE])
+        self.assertEqual(code, 1)
+        self.assertIn("docs/missing.md", out)
+
+    def test_not_interactive_when_piped(self):
+        self.assertFalse(mdlinkcheck.launched_in_own_window())
 
 
 class UnitTest(unittest.TestCase):
