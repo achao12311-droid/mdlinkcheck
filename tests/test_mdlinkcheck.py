@@ -16,7 +16,7 @@ FIXTURE = os.path.join(HERE, "fixture")
 def run_json(*args):
     out = io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-        code = mdlinkcheck.main([FIXTURE, "--offline", "--no-git", "--format", "json", *args])
+        code = mdlinkcheck.main([FIXTURE, "--root", FIXTURE, "--offline", "--no-git", "--format", "json", *args])
     return code, json.loads(out.getvalue())
 
 

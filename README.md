@@ -2,6 +2,18 @@
 
 Scans a repository's Markdown files for dead links. A single Python file (3.8+), standard library only.
 
+## Download
+
+**Windows:** grab `mdlinkcheck.exe` from the [latest release](https://github.com/achao12311-droid/mdlinkcheck/releases/latest) — no Python needed. Run it from a terminal:
+
+```powershell
+.\mdlinkcheck.exe C:\path\to\repo
+```
+
+The exe is unsigned, so SmartScreen may warn on first run ("More info" → "Run anyway"). A `.sha256` checksum is attached to each release.
+
+**Anywhere else:** download [`mdlinkcheck.py`](mdlinkcheck.py) and run it with Python.
+
 ## Usage
 
 ```sh
